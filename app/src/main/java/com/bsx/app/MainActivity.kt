@@ -12,8 +12,11 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
+    private lateinit var core: Core
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        core = Core(this)
         window.statusBarColor = Color.rgb(16, 16, 18)
         window.navigationBarColor = Color.rgb(16, 16, 18)
 
@@ -25,43 +28,52 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { addView(page) }
 
         page.addView(label("BSX", 34f, Color.WHITE, true))
-        page.addView(label("ANDROID TOOLKIT", 12f, Color.rgb(255, 126, 38), true).also {
+        page.addView(label("ANDROID TOOLKIT", 12f, ORANGE, true).also {
             it.setPadding(0, dp(4), 0, dp(24))
         })
-        page.addView(card("ÉTAT DU PROJET", "Application installable · interface locale", Color.rgb(31, 31, 35)))
-        page.addView(card("ENVIRONNEMENT", "Android natif · Kotlin · compilation cloud", Color.rgb(31, 31, 35)))
-        page.addView(card("STATUT", AppStatus.description, Color.rgb(31, 31, 35)))
-        page.addView(label("À PROPOS", 13f, Color.rgb(255, 126, 38), true).also {
+        page.addView(card("APPLICATION", "Interface Android native · Kotlin", "Prête"))
+        page.addView(card("MODULE NATIF", "Compilation CMake · Android NDK", nativeStatus()))
+        page.addView(card("PRÉFÉRENCES", "Stockage local sur cet appareil",
+            if (core.diagnosticsEnabled) "Diagnostics activés" else "Diagnostics désactivés"))
+        page.addView(label("PÉRIMÈTRE", 13f, ORANGE, true).also {
             it.setPadding(0, dp(24), 0, dp(8))
         })
         page.addView(label(
-            "Cette version sert de base Android autonome. Elle ne modifie pas les autres applications, leurs processus ou leurs communications réseau.",
+            "BSX fonctionne comme une application autonome. Le module natif fournit uniquement un diagnostic JNI ; il ne lit ni ne modifie les autres applications, leurs processus ou leurs communications.",
             14f, Color.rgb(205, 205, 210), false
         ))
-        page.addView(label("Build de développement · v1.0", 12f, Color.GRAY, false).also {
+        page.addView(label("Version 1.1 · build de développement", 12f, Color.GRAY, false).also {
             it.setPadding(0, dp(28), 0, 0)
         })
         setContentView(scroll)
     }
 
-    private fun card(title: String, detail: String, background: Int): View {
+    private fun nativeStatus(): String = try {
+        NativeDiagnostics.buildInfo()
+    } catch (error: UnsatisfiedLinkError) {
+        "Module natif indisponible"
+    }
+
+    private fun card(title: String, detail: String, status: String): View {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(16), dp(18), dp(16))
             background = GradientDrawable().apply {
-                setColor(background)
+                setColor(Color.rgb(31, 31, 35))
                 cornerRadius = dp(16).toFloat()
             }
         }
-        box.addView(label(title, 12f, Color.rgb(255, 126, 38), true))
+        box.addView(label(title, 12f, ORANGE, true))
         box.addView(label(detail, 15f, Color.WHITE, false).also {
             it.setPadding(0, dp(8), 0, 0)
         })
-        val params = LinearLayout.LayoutParams(
+        box.addView(label(status, 12f, Color.rgb(180, 180, 185), false).also {
+            it.setPadding(0, dp(8), 0, 0)
+        })
+        box.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(12) }
-        box.layoutParams = params
         return box
     }
 
@@ -75,4 +87,8 @@ class MainActivity : Activity() {
         }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private val ORANGE = Color.rgb(255, 126, 38)
+    }
 }
