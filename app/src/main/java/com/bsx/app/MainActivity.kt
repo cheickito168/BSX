@@ -1,36 +1,78 @@
 package com.bsx.app
 
 import android.app.Activity
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(16, 16, 18)
+        window.navigationBarColor = Color.rgb(16, 16, 18)
 
-        val container = LinearLayout(this).apply {
+        val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(32, 32, 32, 32)
+            setPadding(dp(24), dp(28), dp(24), dp(24))
+            setBackgroundColor(Color.rgb(16, 16, 18))
         }
+        val scroll = ScrollView(this).apply { addView(page) }
 
-        val title = TextView(this).apply {
-            text = "BSX"
-            textSize = 32f
-            gravity = Gravity.CENTER
-        }
-
-        val status = TextView(this).apply {
-            text = "Application Android prête.\n\nCette version de base fournit uniquement une interface locale et un processus de compilation APK."
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setPadding(0, 24, 0, 0)
-        }
-
-        container.addView(title)
-        container.addView(status)
-        setContentView(container)
+        page.addView(label("BSX", 34f, Color.WHITE, true))
+        page.addView(label("ANDROID TOOLKIT", 12f, Color.rgb(255, 126, 38), true).also {
+            it.setPadding(0, dp(4), 0, dp(24))
+        })
+        page.addView(card("ÉTAT DU PROJET", "Application installable · interface locale", Color.rgb(31, 31, 35)))
+        page.addView(card("ENVIRONNEMENT", "Android natif · Kotlin · compilation cloud", Color.rgb(31, 31, 35)))
+        page.addView(card("STATUT", AppStatus.description, Color.rgb(31, 31, 35)))
+        page.addView(label("À PROPOS", 13f, Color.rgb(255, 126, 38), true).also {
+            it.setPadding(0, dp(24), 0, dp(8))
+        })
+        page.addView(label(
+            "Cette version sert de base Android autonome. Elle ne modifie pas les autres applications, leurs processus ou leurs communications réseau.",
+            14f, Color.rgb(205, 205, 210), false
+        ))
+        page.addView(label("Build de développement · v1.0", 12f, Color.GRAY, false).also {
+            it.setPadding(0, dp(28), 0, 0)
+        })
+        setContentView(scroll)
     }
+
+    private fun card(title: String, detail: String, background: Int): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = GradientDrawable().apply {
+                setColor(background)
+                cornerRadius = dp(16).toFloat()
+            }
+        }
+        box.addView(label(title, 12f, Color.rgb(255, 126, 38), true))
+        box.addView(label(detail, 15f, Color.WHITE, false).also {
+            it.setPadding(0, dp(8), 0, 0)
+        })
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(12) }
+        box.layoutParams = params
+        return box
+    }
+
+    private fun label(text: String, size: Float, color: Int, bold: Boolean): TextView =
+        TextView(this).apply {
+            this.text = text
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.START
+        }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
