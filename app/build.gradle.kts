@@ -6,20 +6,15 @@ plugins {
 android {
     namespace = "com.bsx.app"
     compileSdk = 34
-    ndkVersion = "25.2.9519653"
 
     defaultConfig {
         applicationId = "com.bsx.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0-ai"
 
-        externalNativeBuild {
-            cmake {
-                cppFlags += "-std=c++17"
-            }
-        }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -39,19 +34,6 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
-    }
-
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }
-
-    sourceSets {
-        getByName("main") {
-            jniLibs.srcDirs("src/main/libs")
-        }
     }
 }
 
