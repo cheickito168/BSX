@@ -30,6 +30,7 @@ private class SkinPreviewRenderer : GLSurfaceView.Renderer {
     private val projection = FloatArray(16)
     private val view = FloatArray(16)
     private val model = FloatArray(16)
+    private val modelView = FloatArray(16)
     private val mvp = FloatArray(16)
     private var angle = 0f
 
@@ -99,8 +100,8 @@ private class SkinPreviewRenderer : GLSurfaceView.Renderer {
         Matrix.rotateM(model, 0, rotation, 0f, 1f, 0f)
         Matrix.translateM(model, 0, x, y, z)
         Matrix.scaleM(model, 0, sx, sy, sz)
-        Matrix.multiplyMM(mvp, 0, view, 0, model, 0)
-        Matrix.multiplyMM(mvp, 0, projection, 0, mvp, 0)
+        Matrix.multiplyMM(modelView, 0, view, 0, model, 0)
+        Matrix.multiplyMM(mvp, 0, projection, 0, modelView, 0)
         GLES20.glUniformMatrix4fv(matrixHandle, 1, false, mvp, 0)
         GLES20.glUniform4f(colorHandle, rgb[0], rgb[1], rgb[2], 1f)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 36)
