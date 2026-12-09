@@ -1,27 +1,47 @@
-# BSX
+# BSX AI
 
-Base Android native propre : Kotlin, CMake et compilation APK dans GitHub Actions.
+BSX AI is an Android-first general-purpose assistant foundation. It is designed to combine a configurable language-model provider with service connectors and a local workspace.
 
-## Configuration
+## Current Android MVP
 
-- Android Gradle Plugin : 8.5.2
-- Gradle : 8.7
-- Kotlin : 2.0.20
-- JDK : 17
-- Android SDK : 34
-- NDK : 26.3.11579264
-- CMake : 3.22.1
-- ABI : arm64-v8a
-- minSdk : 26
+- Android Kotlin application, SDK 34, JDK 17.
+- Configurable OpenAI-compatible HTTPS chat endpoint.
+- API keys encrypted at rest with Android Keystore.
+- GitHub OAuth Device Flow; the user authorizes access in GitHub without entering a password into BSX.
+- GitHub account and repository listing through the GitHub REST API.
+- Connector catalog for GitHub, Google Drive, Supabase, Vercel and Cloudflare. Only GitHub is implemented in this MVP; the others are placeholders.
+- Explicit permission policy: read operations may run autonomously after connection; writes require a user grant; deletion, deployment and spending require fresh confirmation.
 
-## Compilation
+## Configure an AI provider
 
-Chaque push sur `main`, pull request vers `main` ou lancement manuel déclenche **Android CI**.
-Le workflow exécute les tests, compile l'APK debug et le publie comme artefact `bsx-debug-apk`.
+Open **Configurer IA** in the app and enter:
+- an HTTPS OpenAI-compatible API base URL (default: `https://api.openai.com/v1`);
+- a model name supported by that provider;
+- an API key.
 
-## Périmètre de sécurité
+Provider usage may incur charges. The API key is encrypted using Android Keystore. The Android app is the client; model inference currently runs at the configured provider, not locally on the phone.
 
-Cette base ne contient aucune fonction d'injection, d'interception réseau, de modification
-ou de surveillance d'autres applications. Les fichiers natifs et les classes de fonctions
-sont des points de départ inertes ; toute fonctionnalité future devra rester dans BSX et
-respecter le consentement explicite de l'utilisateur.
+## Configure GitHub
+
+1. Create a GitHub OAuth App in your GitHub account settings.
+2. Enable Device Flow for that OAuth App.
+3. Copy its Client ID into BSX AI.
+4. Select **Connect GitHub**, open GitHub's verification page and approve the requested scopes.
+5. BSX stores the returned token encrypted using Android Keystore.
+
+The current connector supports account identity and repository listing. Repository file reading and controlled write operations are planned next. Never enter a GitHub password or OAuth client secret into BSX.
+
+## Build
+
+Every push to `main` or `feature/**`, pull request to `main`, and manual workflow dispatch runs Android CI.
+
+The workflow executes unit tests, builds a debug APK and uploads it as the `BSX-AI-debug` artifact.
+
+## Security model
+
+BSX AI does not include game cheats, game-process modification, injection, anti-cheat evasion, or skin modification features. Connected services are accessed through their documented APIs and user-authorized OAuth permissions.
+
+Autonomy is deliberately scoped:
+- read-only operations can run after connection;
+- code or configuration changes require an explicit write grant;
+- destructive actions, deployments and financial actions require confirmation at the time of execution.
