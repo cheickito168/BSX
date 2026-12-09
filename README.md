@@ -9,6 +9,7 @@ BSX AI is an Android-first general-purpose assistant foundation. It is designed 
 - API keys encrypted at rest with Android Keystore.
 - GitHub OAuth Device Flow; the user authorizes access in GitHub without entering a password into BSX.
 - GitHub account and repository listing through the GitHub REST API.
+- Model-driven, read-only GitHub tools for account identity, repository listing and reading text files.
 - Connector catalog for GitHub, Google Drive, Supabase, Vercel and Cloudflare. Only GitHub is implemented in this MVP; the others are placeholders.
 - Explicit permission policy: read operations may run autonomously after connection; writes require a user grant; deletion, deployment and spending require fresh confirmation.
 
@@ -29,7 +30,7 @@ Provider usage may incur charges. The API key is encrypted using Android Keystor
 4. Select **Connect GitHub**, open GitHub's verification page and approve the requested scopes.
 5. BSX stores the returned token encrypted using Android Keystore.
 
-The current connector supports account identity and repository listing. Repository file reading and controlled write operations are planned next. Never enter a GitHub password or OAuth client secret into BSX.
+The current connector supports account identity and repository listing. Model-driven repository file reading is implemented. Controlled write operations are the next stage. Never enter a GitHub password or OAuth client secret into BSX.
 
 ## Build
 
