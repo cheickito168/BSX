@@ -23,7 +23,7 @@ class AssistantActivity : Activity() {
     private val orange = Color.rgb(255, 112, 40)
     private val backgroundColor = Color.rgb(10, 14, 22)
     private val panelColor = Color.rgb(22, 29, 42)
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = Executors.newFixedThreadPool(3)
     private val chatHistory = mutableListOf<ModelChatMessage>()
     private lateinit var vault: CredentialVault
     private lateinit var output: TextView
