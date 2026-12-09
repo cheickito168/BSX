@@ -36,9 +36,8 @@ class SkinRepository(context: Context) {
                         createdAtMillis = item.optLong("createdAtMillis"),
                         favorite = item.optBoolean("favorite")
                     )
-                    if (entry.id.isNotBlank() &&
-                        entry.name.isNotBlank() &&
-                        entry.fileName.isNotBlank() &&
+                    if (entry.name.isNotBlank() &&
+                        SkinRules.isSafeImageFileName(entry.id, entry.fileName) &&
                         imageFile(entry).isFile
                     ) {
                         add(entry)
