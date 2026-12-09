@@ -11,27 +11,35 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Small encrypted token vault backed by an Android Keystore AES key.
- * Tokens are never written to logs or stored as plaintext preferences.
+ * Encrypted credential storage backed by an AES key held in Android Keystore.
+ * Secrets are encrypted at rest and are never written to logs.
  */
 class CredentialVault(context: Context) {
     private val preferences = context.getSharedPreferences("bsx_secure_credentials", Context.MODE_PRIVATE)
 
-    fun saveGitHubToken(token: String) {
-        require(token.isNotBlank()) { "Token GitHub vide." }
+    fun saveGitHubToken(token: String) = saveSecret(GITHUB_TOKEN_KEY, GITHUB_IV_KEY, token)
+    fun readGitHubToken(): String? = readSecret(GITHUB_TOKEN_KEY, GITHUB_IV_KEY)
+    fun clearGitHubToken() = clearSecret(GITHUB_TOKEN_KEY, GITHUB_IV_KEY)
+
+    fun saveModelApiKey(key: String) = saveSecret(MODEL_KEY, MODEL_IV_KEY, key)
+    fun readModelApiKey(): String? = readSecret(MODEL_KEY, MODEL_IV_KEY)
+    fun clearModelApiKey() = clearSecret(MODEL_KEY, MODEL_IV_KEY)
+
+    private fun saveSecret(valueKey: String, ivKey: String, value: String) {
+        require(value.isNotBlank()) { "Valeur secrète vide." }
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val ciphertext = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+        val ciphertext = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         val encoded = Base64.encodeToString(ciphertext, Base64.NO_WRAP)
         val iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
-        check(preferences.edit().putString(TOKEN_KEY, encoded).putString(IV_KEY, iv).commit()) {
-            "Impossible d'enregistrer le jeton GitHub."
+        check(preferences.edit().putString(valueKey, encoded).putString(ivKey, iv).commit()) {
+            "Impossible d'enregistrer le secret."
         }
     }
 
-    fun readGitHubToken(): String? {
-        val encoded = preferences.getString(TOKEN_KEY, null) ?: return null
-        val encodedIv = preferences.getString(IV_KEY, null) ?: return null
+    private fun readSecret(valueKey: String, ivKey: String): String? {
+        val encoded = preferences.getString(valueKey, null) ?: return null
+        val encodedIv = preferences.getString(ivKey, null) ?: return null
         return try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(
@@ -41,13 +49,13 @@ class CredentialVault(context: Context) {
             )
             String(cipher.doFinal(Base64.decode(encoded, Base64.NO_WRAP)), Charsets.UTF_8)
         } catch (_: Exception) {
-            clearGitHubToken()
+            clearSecret(valueKey, ivKey)
             null
         }
     }
 
-    fun clearGitHubToken() {
-        preferences.edit().remove(TOKEN_KEY).remove(IV_KEY).apply()
+    private fun clearSecret(valueKey: String, ivKey: String) {
+        preferences.edit().remove(valueKey).remove(ivKey).apply()
     }
 
     private fun getOrCreateKey(): SecretKey {
@@ -69,9 +77,11 @@ class CredentialVault(context: Context) {
 
     private companion object {
         const val KEYSTORE = "AndroidKeyStore"
-        const val KEY_ALIAS = "bsx_github_token_v1"
+        const val KEY_ALIAS = "bsx_credentials_v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
-        const val TOKEN_KEY = "github_token_ciphertext"
-        const val IV_KEY = "github_token_iv"
+        const val GITHUB_TOKEN_KEY = "github_token_ciphertext"
+        const val GITHUB_IV_KEY = "github_token_iv"
+        const val MODEL_KEY = "model_api_key_ciphertext"
+        const val MODEL_IV_KEY = "model_api_key_iv"
     }
 }
