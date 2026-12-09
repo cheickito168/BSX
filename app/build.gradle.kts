@@ -6,14 +6,18 @@ plugins {
 android {
     namespace = "com.bsx.app"
     compileSdk = 34
-    ndkVersion = "25.2.9519653"
+    ndkVersion = "26.3.11579264"
 
     defaultConfig {
         applicationId = "com.bsx.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
 
         externalNativeBuild {
             cmake {
@@ -44,7 +48,7 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.18.1"
+            version = "3.22.1"
         }
     }
 
@@ -60,4 +64,5 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.11.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    testImplementation("junit:junit:4.13.2")
 }

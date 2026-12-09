@@ -1,18 +1,70 @@
+#include "include/CosmeticManager.hpp"
+
 #include <jni.h>
+
 #include <string>
-#include <android/log.h>
+#include <utility>
 
-#define LOG_TAG "BSX_CORE"
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+namespace {
+bsx::CosmeticManager g_cosmeticManager;
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_bsx_app_MainActivity_toggleAutoAim(JNIEnv *env, jobject thiz) {
-    LOGI("Auto Aim Toggled");
-    // Ta logique de cheat ici
+bool readAssetId(JNIEnv* env, jstring value, std::string& output) {
+    if (value == nullptr) {
+        output.clear();
+        return true;
+    }
+
+    const char* chars = env->GetStringUTFChars(value, nullptr);
+    if (chars == nullptr) {
+        return false;
+    }
+
+    output.assign(chars);
+    env->ReleaseStringUTFChars(value, chars);
+    return bsx::CosmeticManager::isValidAssetId(output);
+}
+} // namespace
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_bsx_app_MainActivity_getNativeVersion(JNIEnv* env, jobject) {
+    return env->NewStringUTF("BSX Core 1.2.0 (C++20)");
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_bsx_app_MainActivity_nativeSetCosmetic(
+    JNIEnv* env,
+    jobject,
+    jint slot,
+    jboolean enabled,
+    jstring assetId
+) {
+    std::string id;
+    if (!readAssetId(env, assetId, id)) {
+        return JNI_FALSE;
+    }
+
+    const auto selectedSlot = static_cast<bsx::config::CosmeticSlot>(slot);
+    return g_cosmeticManager.set(
+        selectedSlot,
+        enabled == JNI_TRUE,
+        std::move(id)
+    ) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_bsx_app_MainActivity_getVersion(JNIEnv *env, jobject thiz) {
-    return env->NewStringUTF("v1.0.0");
+Java_com_bsx_app_MainActivity_nativeGetCosmeticState(
+    JNIEnv* env,
+    jobject,
+    jint slot
+) {
+    const auto selectedSlot = static_cast<bsx::config::CosmeticSlot>(slot);
+    const auto selection = g_cosmeticManager.get(selectedSlot);
+
+    // Asset IDs are restricted to a JSON-safe ASCII character set.
+    const std::string json =
+        std::string("{\"enabled\":") +
+        (selection.enabled ? "true" : "false") +
+        ",\"asset_id\":\"" + selection.assetId + "\"}";
+
+    return env->NewStringUTF(json.c_str());
 }
