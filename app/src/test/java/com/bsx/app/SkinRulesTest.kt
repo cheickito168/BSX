@@ -42,6 +42,14 @@ class SkinRulesTest {
     }
 
     @Test
+    fun catalogueContainsTheFourAdditionalCosmeticCategories() {
+        val categories = SkinCatalog.items.map { it.category }.toSet()
+        assertTrue(categories.containsAll(setOf("Exécution", "Emote", "Parachute", "Playpal")))
+        assertTrue(SkinCatalog.items.any { it.name == "Parachute - Ken Kaneki" && it.status == "Actif au 9 déc. 2026" })
+        assertTrue(SkinCatalog.items.any { it.name == "Playpal - Meow" && it.status == "Permanent" })
+    }
+
+    @Test
     fun acceptsOnlySupportedRasterImageTypes() {
         assertTrue(SkinRules.isSupportedImageMimeType("image/jpeg"))
         assertTrue(SkinRules.isSupportedImageMimeType("image/png"))
