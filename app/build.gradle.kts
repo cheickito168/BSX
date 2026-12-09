@@ -10,12 +10,18 @@ android {
 
     defaultConfig {
         applicationId = "com.bsx.app"
-        minSdk = 26
+        minSdk = 23
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DANDROID_STL=none")
+                cFlags += "-O2"
+            }
+        }
     }
 
     externalNativeBuild {
@@ -27,9 +33,9 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    buildTypes {
-        release { isMinifyEnabled = false }
-    }
+    buildTypes { release { isMinifyEnabled = false } }
+
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -37,6 +43,7 @@ android {
     }
 
     kotlinOptions { jvmTarget = "17" }
+
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 
