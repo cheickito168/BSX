@@ -50,6 +50,27 @@ class SkinRulesTest {
     }
 
     @Test
+    fun selectingCatalogueItemReplacesOnlyItsCategorySelection() {
+        val weapon = CosmeticCatalogItem("Arme", "M4A1 - Half-Kakuja", "Rare", "Tokyo Ghoul", "4–31 déc. 2026", "Actif")
+        val emote = CosmeticCatalogItem("Emote", "Color Splash Moment", "Légendaire", "Pass", "Nov. 2026", "Actif")
+        val current = mapOf("Arme" to "SCAR - Encore", "Emote" to "Old Emote")
+
+        val updated = LoadoutRules.select(current, weapon)
+        val updatedAgain = LoadoutRules.select(updated, emote)
+
+        assertEquals("M4A1 - Half-Kakuja", updatedAgain["Arme"])
+        assertEquals("Color Splash Moment", updatedAgain["Emote"])
+        assertEquals("SCAR - Encore", current["Arme"])
+    }
+
+    @Test
+    fun identifiesTheSelectedItemWithinItsCategory() {
+        val item = CosmeticCatalogItem("Arme", "M4A1 - Half-Kakuja", "Rare", "Tokyo Ghoul", "4–31 déc. 2026", "Actif")
+        assertTrue(LoadoutRules.isSelected(mapOf("Arme" to item.name), item))
+        assertFalse(LoadoutRules.isSelected(mapOf("Emote" to item.name), item))
+    }
+
+    @Test
     fun acceptsOnlySupportedRasterImageTypes() {
         assertTrue(SkinRules.isSupportedImageMimeType("image/jpeg"))
         assertTrue(SkinRules.isSupportedImageMimeType("image/png"))
