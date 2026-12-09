@@ -2,7 +2,9 @@ package com.bsx.app
 
 import org.json.JSONArray
 import org.json.JSONObject
+import android.util.Base64
 import java.net.HttpURLConnection
+import java.net.URLEncoder
 import java.net.URL
 
 data class GitHubUser(val login: String, val name: String?)
@@ -32,6 +34,20 @@ class GitHubApiClient(private val accessToken: String) {
                 )
             }
         }
+    }
+
+    fun readRepositoryFile(owner: String, repository: String, path: String): String {
+        require(owner.isNotBlank() && repository.isNotBlank() && path.isNotBlank()) {
+            "Propriétaire, dépôt et chemin du fichier requis."
+        }
+        val encodedPath = path.split("/").joinToString("/") {
+            URLEncoder.encode(it, Charsets.UTF_8.name()).replace("+", "%20")
+        }
+        val json = get("https://api.github.com/repos/$owner/$repository/contents/$encodedPath")
+        require(json.optString("type") == "file") { "Le chemin demandé n'est pas un fichier." }
+        val encodedContent = json.optString("content")
+        require(encodedContent.isNotBlank()) { "Fichier vide ou trop volumineux pour l'API Contents." }
+        return String(Base64.decode(encodedContent, Base64.DEFAULT), Charsets.UTF_8)
     }
 
     private fun get(endpoint: String): JSONObject = JSONObject(getText(endpoint))
