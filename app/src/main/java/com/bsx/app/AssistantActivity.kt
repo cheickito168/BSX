@@ -350,7 +350,7 @@ class AssistantActivity : Activity() {
             try {
                 val repositories = GitHubApiClient(token).listRepositories()
                 val summary = repositories.take(30).joinToString("\n") {
-                    "${it.fullName}${if (it.private) "  • privé" else "  • public"}"
+                    "${it.fullName}${if (it.isPrivate) "  • privé" else "  • public"}"
                 }.ifBlank { "Aucun dépôt trouvé." }
                 runOnUiThread { appendMessage("Dépôts GitHub", summary) }
             } catch (error: Exception) {
