@@ -7,10 +7,11 @@ BSX est une application Android native destinée à organiser localement des ré
 - Import d'images JPEG, PNG et WebP depuis le sélecteur Android.
 - Copie des images dans le stockage privé de l'application.
 - Catalogue local avec aperçu, sélection, favoris et suppression.
+- Raccourci de lancement de Blood Strike s’il est installé, sans modifier son processus ni ses fichiers.
 - Limite de 20 Mo par image.
 - Noyau JNI/C++ utilisé pour afficher la version du composant natif.
 
-La sélection dans BSX ne change pas l'inventaire, les fichiers ou l'apparence de Blood Strike. Les images restent visibles uniquement dans BSX.
+La sélection dans BSX ne change pas l'inventaire, les fichiers ou l'apparence de Blood Strike. Les images restent visibles uniquement dans BSX. Le raccourci ouvre l'application installée normalement : cette version ne crée pas de conteneur Android virtualisé et ne rend pas les skins actifs dans le jeu.
 
 ## Configuration verrouillée
 
@@ -38,4 +39,4 @@ Commande locale, avec Gradle 8.7 et le SDK/NDK configurés :
 
 ## Données et permissions
 
-Les images sont stockées dans filesDir/skin-library. L'import utilise le sélecteur de contenu Android ; aucune permission générale de lecture du stockage n'est demandée. Aucune communication avec Blood Strike n'est effectuée.
+Les images sont stockées dans filesDir/skin-library. L'import utilise le sélecteur de contenu Android ; aucune permission générale de lecture du stockage n'est demandée. Aucune communication avec Blood Strike n'est effectuée et aucune donnée du jeu n'est modifiée.
