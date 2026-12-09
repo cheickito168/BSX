@@ -53,6 +53,12 @@ class MainActivity : Activity() {
             setPadding(0, dp(4), 0, dp(12))
         })
 
+        root.addView(makeButton("OUVRIR BSX AI") {
+            startActivity(android.content.Intent(this, AssistantActivity::class.java))
+        }, LinearLayout.LayoutParams(-1, dp(44)).apply {
+            bottomMargin = dp(10)
+        })
+
         preview = SkinPreviewView(this)
         root.addView(preview, LinearLayout.LayoutParams(-1, dp(245)).apply {
             bottomMargin = dp(12)
