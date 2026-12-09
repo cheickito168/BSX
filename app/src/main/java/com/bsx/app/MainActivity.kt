@@ -31,6 +31,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var repository: SkinRepository
     private lateinit var listContainer: LinearLayout
+    private lateinit var catalogContainer: LinearLayout
 
     private val imagePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) showImportNameDialog(uri)
@@ -98,6 +99,45 @@ class MainActivity : AppCompatActivity() {
         }
         content.addView(listContainer, matchWidth())
         renderEntries()
+
+        addSpace(content, 24)
+        content.addView(label("CATALOGUE COSMÉTIQUE", 14f, ORANGE, true))
+        content.addView(label(
+            "Références saisonnières et collaborations • état indiqué au 9 décembre 2026. Les images ne sont pas incluses et ces fiches ne débloquent aucun objet dans le jeu.",
+            12f,
+            MUTED
+        ))
+        addSpace(content, 10)
+        catalogContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        content.addView(catalogContainer, matchWidth())
+        renderCatalog()
+    }
+
+    private fun renderCatalog() {
+        catalogContainer.removeAllViews()
+        val grouped = SkinCatalog.items.groupBy { it.category }
+        grouped.forEach { (category, items) ->
+            catalogContainer.addView(label(category.uppercase(), 13f, ORANGE, true))
+            items.forEach { item ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    setBackgroundColor(SURFACE)
+                }
+                card.addView(label(item.name, 14f, TEXT, true))
+                card.addView(label(
+                    listOf(item.rarity, item.event, item.period).filter { it.isNotBlank() }.joinToString(" • "),
+                    11f,
+                    MUTED
+                ))
+                card.addView(label(item.status, 11f, if (item.status == "À venir") ORANGE else MUTED))
+                val params = matchWidth().apply { bottomMargin = dp(6) }
+                catalogContainer.addView(card, params)
+            }
+            addSpace(catalogContainer, 8)
+        }
     }
 
     private fun renderEntries() {
