@@ -8,6 +8,11 @@ object SkinRules {
         return normalized.takeIf { it.isNotBlank() }
     }
 
+    fun isSafeImageFileName(id: String, fileName: String): Boolean {
+        val validId = runCatching { java.util.UUID.fromString(id).toString() == id }.getOrDefault(false)
+        return validId && fileName == "$id.img"
+    }
+
     fun isSupportedImageMimeType(mimeType: String?): Boolean {
         return when (mimeType?.lowercase()) {
             "image/jpeg", "image/png", "image/webp" -> true
