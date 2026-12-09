@@ -6,7 +6,6 @@ plugins {
 android {
     namespace = "com.bsx.app"
     compileSdk = 34
-    ndkVersion = "26.3.11579264"
 
     defaultConfig {
         applicationId = "com.bsx.app"
@@ -15,27 +14,11 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += "arm64-v8a" }
-        externalNativeBuild {
-            cmake {
-                arguments += listOf("-DANDROID_STL=none")
-                cFlags += "-O2"
-            }
-        }
-    }
-
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
     }
 
     buildFeatures { buildConfig = true }
 
     buildTypes { release { isMinifyEnabled = false } }
-
-    packaging { jniLibs { useLegacyPackaging = true } }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
