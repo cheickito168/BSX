@@ -20,12 +20,17 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # The legacy Android SDK package "tools" was removed from Google's
+      # repository. Install only platform-tools here; sdkmanager below
+      # installs the pinned build toolchain explicitly.
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Install Android toolchain
         run: |
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
 
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
