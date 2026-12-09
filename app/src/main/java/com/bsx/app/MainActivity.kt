@@ -23,6 +23,10 @@ import androidx.appcompat.app.AppCompatActivity
 class MainActivity : AppCompatActivity() {
 
     companion object {
+        init {
+            System.loadLibrary("bsx_core")
+        }
+
         private const val BACKGROUND = 0xFF101014.toInt()
         private const val SURFACE = 0xFF1B1B22.toInt()
         private const val ORANGE = 0xFFFF6A00.toInt()
@@ -40,6 +44,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private external fun getNativeVersion(): String
+    private external fun nativeSetCosmetic(slot: Int, enabled: Boolean, assetId: String): Boolean
+    private external fun nativeGetCosmeticState(slot: Int): String
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -91,6 +97,16 @@ class MainActivity : AppCompatActivity() {
             .getOrDefault("indisponible")
         content.addView(label("Core natif : " + nativeVersion, 12f, MUTED))
         content.addView(label("Stockage privé BSX • aucune modification de Blood Strike", 12f, MUTED))
+        addSpace(content, 12)
+        content.addView(
+            LocalCosmeticPanel(
+                this,
+                loadoutPreferences,
+                ::nativeSetCosmetic,
+                ::nativeGetCosmeticState
+            ),
+            matchWidth()
+        )
         addSpace(content, 22)
 
         val entries = repository.entries()
