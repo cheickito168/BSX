@@ -1,147 +1,125 @@
 package com.bsx.app
 
-import android.Manifest
 import android.app.Activity
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
+    private lateinit var profiles: LinearLayout
+    private lateinit var nameInput: EditText
+    private lateinit var valueInput: EditText
+    private lateinit var status: TextView
 
-    private lateinit var list: LinearLayout
-    private lateinit var out: TextView
+    private val prefs by lazy { getSharedPreferences("bsx_profiles", MODE_PRIVATE) }
 
-    override fun onCreate(s: Bundle?) {
-        super.onCreate(s)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(16, 16, 18)
         window.navigationBarColor = Color.rgb(16, 16, 18)
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(28), dp(24), dp(24))
+            setPadding(dp(20), dp(24), dp(20), dp(24))
             setBackgroundColor(Color.rgb(16, 16, 18))
         }
         setContentView(ScrollView(this).apply { addView(page) })
 
-        page.addView(label("BSX", 34f, Color.WHITE, true))
-        page.addView(label("CLONEUR", 12f, Color.rgb(255, 126, 38), true).also {
-            it.setPadding(0, dp(4), 0, dp(20))
-        })
+        page.addView(label("BSX", 32f, Color.WHITE, true))
+        page.addView(label("PROFILS LOCAUX", 12f, Color.rgb(255, 126, 38), true))
+        page.addView(label("Enregistre des réglages sur cet appareil.", 13f, Color.LTGRAY, false))
 
-        out = label("", 12f, Color.rgb(124, 252, 154), false)
-        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        nameInput = input("Nom du profil")
+        valueInput = input("Notes ou réglages")
+        page.addView(nameInput)
+        page.addView(valueInput)
+        page.addView(action("ENREGISTRER LE PROFIL") { saveProfile() })
 
-        page.addView(row(
-            action("ROOT") {
-                Root.sh("mkdir -p ${Cfg.DIR}")
-                out.text = if (Root.ok()) "root OK" else "root refusé"
-            },
-            action("OVERLAY") {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName")
-                    )
-                )
-            }
-        ))
-        page.addView(list)
-        page.addView(out)
+        status = label("", 12f, Color.rgb(124, 252, 154), false)
+        page.addView(status)
+        page.addView(label("PROFILS ENREGISTRÉS", 13f, Color.WHITE, true))
+        profiles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(profiles)
+        refreshProfiles()
+    }
 
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+    private fun saveProfile() {
+        val name = nameInput.text.toString().trim()
+        val value = valueInput.text.toString().trim()
+        if (name.isEmpty()) {
+            status.text = "Saisis un nom de profil."
+            return
         }
+        prefs.edit().putString(name, value).apply()
+        nameInput.text.clear()
+        valueInput.text.clear()
+        status.text = "Profil enregistré localement."
+        refreshProfiles()
     }
 
-    override fun onResume() {
-        super.onResume()
-        refresh()
-    }
-
-    private fun refresh() {
-        list.removeAllViews()
-        Cloner.all(this).take(40).forEach { c ->
+    private fun refreshProfiles() {
+        profiles.removeAllViews()
+        val all = prefs.all.toSortedMap()
+        if (all.isEmpty()) {
+            profiles.addView(label("Aucun profil enregistré.", 12f, Color.LTGRAY, false))
+            return
+        }
+        all.forEach { (name, raw) ->
             val card = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(dp(16), dp(14), dp(16), dp(14))
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
                 background = GradientDrawable().apply {
-                    setColor(Color.rgb(28, 28, 34))
-                    cornerRadius = dp(14).toFloat()
+                    setColor(Color.rgb(30, 30, 36))
+                    cornerRadius = dp(12).toFloat()
                 }
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(8)
+                }
             }
-
-            card.addView(label("${c.label}\n${c.verName}", 14f, Color.WHITE, false).also {
-                it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            card.addView(label(name, 15f, Color.WHITE, true))
+            card.addView(label(raw?.toString().orEmpty().ifBlank { "Aucune note" }, 12f, Color.LTGRAY, false))
+            card.addView(action("SUPPRIMER") {
+                prefs.edit().remove(name).apply()
+                status.text = "Profil supprimé."
+                refreshProfiles()
             })
-
-            if (!c.ready) {
-                card.addView(action("CLONER") {
-                    out.text = "copie..."
-                    Thread {
-                        Cloner.build(this, c) { m -> runOnUiThread { out.text = m } }
-                        runOnUiThread { refresh() }
-                    }.start()
-                })
-            } else {
-                card.addView(action(if (Cloner.stale(this, c)) "MAJ" else "ENTRER") {
-                    if (Cloner.stale(this, c)) {
-                        Thread { Cloner.build(this, c) { }; runOnUiThread { refresh() } }.start()
-                    } else enter(c)
-                })
-                card.addView(action("·") { c.dir.deleteRecursively(); refresh() })
-            }
-            list.addView(card)
+            profiles.addView(card)
         }
     }
 
-    private fun enter(c: Clone) {
-        Cfg.open(c.verCode)
-        val i = Intent(this, Watcher::class.java)
-            .putExtra("pkg", c.pkg)
-            .putExtra("ver", c.verCode)
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
-
-        packageManager.getLaunchIntentForPackage(c.pkg)?.let {
-            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(it)
-        }
+    private fun input(hintText: String) = EditText(this).apply {
+        hint = hintText
+        setHintTextColor(Color.GRAY)
+        setTextColor(Color.WHITE)
+        textSize = 14f
+        setSingleLine(hintText == "Nom du profil")
     }
 
-    private fun action(t: String, f: () -> Unit) = Button(this).apply {
-        text = t
+    private fun action(textValue: String, onClick: () -> Unit) = Button(this).apply {
+        text = textValue
         textSize = 11f
-        setTextColor(Color.rgb(124, 252, 154))
+        setTextColor(Color.rgb(255, 126, 38))
         setBackgroundColor(Color.TRANSPARENT)
-        setOnClickListener { f() }
+        setOnClickListener { onClick() }
     }
 
-    private fun row(vararg v: View) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        v.forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
-    }
+    private fun label(value: String, size: Float, color: Int, bold: Boolean) =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            gravity = Gravity.START
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(6), 0, dp(6))
+        }
 
-    private fun label(t: String, size: Float, color: Int, bold: Boolean) = TextView(this).apply {
-        text = t
-        textSize = size
-        setTextColor(color)
-        gravity = Gravity.START
-        if (bold) setTypeface(typeface, Typeface.BOLD)
-    }
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 }
