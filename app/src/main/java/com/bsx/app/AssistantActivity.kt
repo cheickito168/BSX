@@ -15,6 +15,8 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.Executors
 
 class AssistantActivity : Activity() {
@@ -169,7 +171,11 @@ class AssistantActivity : Activity() {
                         "Tu es BSX AI, un assistant polyvalent intégré à Android. Aide l'utilisateur à programmer, analyser des projets, créer des ressources numériques et travailler avec ses services connectés. Sois précis. Demande confirmation avant les opérations sensibles sur des comptes externes."
                     )
                 ) + chatHistory.toList()
-                val answer = OpenAiCompatibleClient(baseUrl, apiKey, model).complete(messages)
+                val githubConnected = !vault.readGitHubToken().isNullOrBlank()
+                val tools = if (githubConnected) githubToolDefinitions() else null
+                val answer = OpenAiCompatibleClient(baseUrl, apiKey, model).complete(messages, tools) { name, arguments ->
+                    dispatchGitHubTool(name, arguments)
+                }
                 chatHistory.add(ModelChatMessage("assistant", answer))
                 runOnUiThread { replaceLastPendingAnswer(answer) }
             } catch (error: Exception) {
@@ -177,6 +183,84 @@ class AssistantActivity : Activity() {
                     replaceLastPendingAnswer("Erreur IA : ${error.message ?: "connexion impossible"}")
                 }
             }
+        }
+    }
+
+
+    private fun githubToolDefinitions(): JSONArray {
+        val tools = JSONArray()
+        tools.put(
+            JSONObject()
+                .put("type", "function")
+                .put("function", JSONObject()
+                    .put("name", "github_current_user")
+                    .put("description", "Read the identity of the GitHub account connected by the user.")
+                    .put("parameters", JSONObject()
+                        .put("type", "object")
+                        .put("properties", JSONObject())
+                        .put("additionalProperties", false)))
+        )
+        tools.put(
+            JSONObject()
+                .put("type", "function")
+                .put("function", JSONObject()
+                    .put("name", "github_list_repositories")
+                    .put("description", "List repositories visible to the authenticated GitHub user.")
+                    .put("parameters", JSONObject()
+                        .put("type", "object")
+                        .put("properties", JSONObject())
+                        .put("additionalProperties", false)))
+        )
+        val fileProperties = JSONObject()
+            .put("owner", JSONObject().put("type", "string").put("description", "GitHub repository owner"))
+            .put("repository", JSONObject().put("type", "string").put("description", "Repository name"))
+            .put("path", JSONObject().put("type", "string").put("description", "Path to a text file in the repository"))
+        tools.put(
+            JSONObject()
+                .put("type", "function")
+                .put("function", JSONObject()
+                    .put("name", "github_read_file")
+                    .put("description", "Read a text file from a repository the connected GitHub account can access.")
+                    .put("parameters", JSONObject()
+                        .put("type", "object")
+                        .put("properties", fileProperties)
+                        .put("required", JSONArray().put("owner").put("repository").put("path"))
+                        .put("additionalProperties", false)))
+        )
+        return tools
+    }
+
+    private fun dispatchGitHubTool(name: String, arguments: JSONObject): String {
+        val token = vault.readGitHubToken()
+            ?: throw IllegalStateException("Connecte GitHub avant de demander une opération sur tes dépôts.")
+        val github = GitHubApiClient(token)
+        return when (name) {
+            "github_current_user" -> {
+                val user = github.currentUser()
+                JSONObject().put("login", user.login).put("name", user.name).toString()
+            }
+            "github_list_repositories" -> {
+                val repositories = JSONArray()
+                github.listRepositories().forEach { repository ->
+                    repositories.put(
+                        JSONObject()
+                            .put("full_name", repository.fullName)
+                            .put("private", repository.isPrivate)
+                            .put("default_branch", repository.defaultBranch)
+                    )
+                }
+                repositories.toString()
+            }
+            "github_read_file" -> {
+                val owner = arguments.getString("owner")
+                val repository = arguments.getString("repository")
+                val path = arguments.getString("path")
+                JSONObject()
+                    .put("path", path)
+                    .put("content", github.readRepositoryFile(owner, repository, path))
+                    .toString()
+            }
+            else -> throw IllegalArgumentException("Outil GitHub non reconnu : $name")
         }
     }
 
