@@ -1,6 +1,7 @@
 package com.bsx.app
 
 import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.content.res.ColorStateList
@@ -32,6 +33,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var repository: SkinRepository
     private lateinit var listContainer: LinearLayout
     private lateinit var catalogContainer: LinearLayout
+    private lateinit var loadoutPreferences: SharedPreferences
 
     private val imagePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) showImportNameDialog(uri)
@@ -42,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repository = SkinRepository(this)
+        loadoutPreferences = getSharedPreferences("local_cosmetic_loadout", MODE_PRIVATE)
         renderScreen()
     }
 
@@ -103,7 +106,7 @@ class MainActivity : AppCompatActivity() {
         addSpace(content, 24)
         content.addView(label("CATALOGUE COSMÉTIQUE", 14f, ORANGE, true))
         content.addView(label(
-            "Références saisonnières et collaborations • état indiqué au 9 décembre 2026. Les images ne sont pas incluses et ces fiches ne débloquent aucun objet dans le jeu.",
+            "Références saisonnières et collaborations • état indiqué au 9 décembre 2026. Choisir un objet l’enregistre dans ton équipement BSX, uniquement sur cet appareil. Cela ne change pas l’apparence dans Blood Strike.",
             12f,
             MUTED
         ))
@@ -118,21 +121,40 @@ class MainActivity : AppCompatActivity() {
     private fun renderCatalog() {
         catalogContainer.removeAllViews()
         val grouped = SkinCatalog.items.groupBy { it.category }
+        val selectedByCategory = grouped.keys.mapNotNull { category ->
+            loadoutPreferences.getString("equipped_$category", null)?.let { category to it }
+        }.toMap()
+
         grouped.forEach { (category, items) ->
             catalogContainer.addView(label(category.uppercase(), 13f, ORANGE, true))
             items.forEach { item ->
+                val selected = LoadoutRules.isSelected(selectedByCategory, item)
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(12), dp(10), dp(12), dp(10))
                     setBackgroundColor(SURFACE)
                 }
-                card.addView(label(item.name, 14f, TEXT, true))
+                card.addView(label(
+                    if (selected) item.name + " • ÉQUIPÉE DANS BSX" else item.name,
+                    14f,
+                    if (selected) ORANGE else TEXT,
+                    true
+                ))
                 card.addView(label(
                     listOf(item.rarity, item.event, item.period).filter { it.isNotBlank() }.joinToString(" • "),
                     11f,
                     MUTED
                 ))
                 card.addView(label(item.status, 11f, if (item.status == "À venir") ORANGE else MUTED))
+                card.addView(actionButton(
+                    if (selected) "Équipée localement" else "Équiper dans BSX",
+                    if (selected) 0xFF34343D.toInt() else ORANGE
+                ) {
+                    loadoutPreferences.edit()
+                        .putString("equipped_${item.category}", item.name)
+                        .apply()
+                    renderCatalog()
+                }, matchWidth())
                 val params = matchWidth().apply { bottomMargin = dp(6) }
                 catalogContainer.addView(card, params)
             }
