@@ -39,7 +39,7 @@ The workflow executes unit tests, builds a debug APK and uploads it as the `BSX-
 
 ## Security model
 
-BSX AI does not include game cheats, game-process modification, injection, anti-cheat evasion, or skin modification features. Connected services are accessed through their documented APIs and user-authorized OAuth permissions.
+BSX AI operates independently from third-party games and does not inspect or modify their processes, files, inventories or online sessions. Connected services are accessed through their documented APIs and user-authorized OAuth permissions.
 
 Autonomy is deliberately scoped:
 - read-only operations can run after connection;
