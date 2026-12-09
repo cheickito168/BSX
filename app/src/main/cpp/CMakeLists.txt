@@ -1,13 +1,7 @@
-cmake_minimum_required(VERSION 3.22.1)
-project(BSX_Core)
+cmake_minimum_required(VERSION 3.18.1)
 
-add_library(
-    bsx_core
-    SHARED
-    native-lib.cpp
-    bsx_core.cpp
-)
+project("bsx_core")
 
-find_library(log-lib log)
+add_library(bsx_core SHARED bsx_core.cpp)
 
-target_link_libraries(bsx_core ${log-lib})
+target_link_libraries(bsx_core jnigraphics log)
