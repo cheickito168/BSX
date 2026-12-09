@@ -1,6 +1,5 @@
 package com.bsx.app
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,13 +17,14 @@ class ConnectorPolicyTest {
         assertFalse(AccessPolicy.requiresConfirmation(ConnectorAction.READ))
     }
 
-    @Test fun writeOperationsRequireAnExplicitGrant() {
+    @Test fun writeOperationsNeedAnExplicitGrant() {
         assertTrue(AccessPolicy.requiresConfirmation(ConnectorAction.WRITE))
+        assertFalse(AccessPolicy.requiresConfirmation(ConnectorAction.WRITE, writeGrantEnabled = true))
     }
 
     @Test fun destructiveAndFinancialOperationsAlwaysRequireConfirmation() {
-        assertTrue(AccessPolicy.requiresConfirmation(ConnectorAction.DELETE))
-        assertTrue(AccessPolicy.requiresConfirmation(ConnectorAction.DEPLOY))
-        assertTrue(AccessPolicy.requiresConfirmation(ConnectorAction.SPEND))
+        assertTrue(AccessPolicy.requiresConfirmation(ConnectorAction.DELETE, writeGrantEnabled = true))
+        assertTrue(AccessPolicy.requiresConfirmation(ConnectorAction.DEPLOY, writeGrantEnabled = true))
+        assertTrue(AccessPolicy.requiresConfirmation(ConnectorAction.SPEND, writeGrantEnabled = true))
     }
 }
