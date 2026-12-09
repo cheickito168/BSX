@@ -1,5 +1,6 @@
 package com.bsx.app
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.content.res.ColorStateList
@@ -63,6 +64,17 @@ class MainActivity : AppCompatActivity() {
             "Importe tes images de skins, consulte-les et organise ta collection sur cet appareil.",
             15f,
             TEXT
+        ))
+        addSpace(content, 14)
+
+        content.addView(actionButton("OUVRIR BLOOD STRIKE", 0xFF34343D.toInt()) {
+            openBloodStrike()
+        }, matchWidth())
+        addSpace(content, 8)
+        content.addView(label(
+            "Lancement de l’application installée : BSX n’exécute pas le jeu dans une machine virtuelle.",
+            12f,
+            MUTED
         ))
         addSpace(content, 14)
 
@@ -164,6 +176,51 @@ class MainActivity : AppCompatActivity() {
                 bottomMargin = dp(12)
             }
             listContainer.addView(card, cardParams)
+        }
+    }
+
+    private fun openBloodStrike() {
+        val launcherIntent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+        val matches = packageManager.queryIntentActivities(launcherIntent, 0)
+            .mapNotNull { resolveInfo ->
+                val label = resolveInfo.loadLabel(packageManager)?.toString()
+                if (GameAppMatcher.isBloodStrike(label)) {
+                    label.orEmpty() to resolveInfo.activityInfo
+                } else {
+                    null
+                }
+            }
+            .distinctBy { it.second.packageName }
+
+        if (matches.isEmpty()) {
+            Toast.makeText(
+                this,
+                "Blood Strike n’a pas été trouvé parmi les applications installées.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        val launch = { index: Int ->
+            val activity = matches[index].second
+            val intent = Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .setClassName(activity.packageName, activity.name)
+            runCatching { startActivity(intent) }
+                .onFailure {
+                    Toast.makeText(this, "Impossible d’ouvrir Blood Strike.", Toast.LENGTH_LONG).show()
+                }
+        }
+
+        if (matches.size == 1) {
+            launch(0)
+        } else {
+            AlertDialog.Builder(this)
+                .setTitle("Choisir l’installation")
+                .setItems(matches.map { it.first }.toTypedArray()) { _, which -> launch(which) }
+                .setNegativeButton("Annuler", null)
+                .show()
         }
     }
 
