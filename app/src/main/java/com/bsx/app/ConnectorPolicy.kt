@@ -27,13 +27,16 @@ enum class ConnectorAction {
 
 object AccessPolicy {
     /**
-     * Read-only tasks are eligible for autonomous execution after account connection.
-     * Writes require an explicit user grant. Destructive, deployment and financial
-     * operations always require a fresh confirmation.
+     * Read operations are autonomous after connection. A user may explicitly
+     * grant routine writes. Destructive, deployment and financial actions
+     * always require a fresh confirmation.
      */
-    fun requiresConfirmation(action: ConnectorAction): Boolean = when (action) {
+    fun requiresConfirmation(
+        action: ConnectorAction,
+        writeGrantEnabled: Boolean = false
+    ): Boolean = when (action) {
         ConnectorAction.READ -> false
-        ConnectorAction.WRITE,
+        ConnectorAction.WRITE -> !writeGrantEnabled
         ConnectorAction.DELETE,
         ConnectorAction.DEPLOY,
         ConnectorAction.SPEND -> true
