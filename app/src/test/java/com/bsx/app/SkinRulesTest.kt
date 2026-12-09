@@ -33,6 +33,15 @@ class SkinRulesTest {
     }
 
     @Test
+    fun rejectsImageFileNamesThatCouldEscapePrivateDirectory() {
+        val id = "123e4567-e89b-12d3-a456-426614174000"
+        assertTrue(SkinRules.isSafeImageFileName(id, "$id.img"))
+        assertFalse(SkinRules.isSafeImageFileName(id, "../outside.img"))
+        assertFalse(SkinRules.isSafeImageFileName(id, "other.img"))
+        assertFalse(SkinRules.isSafeImageFileName("invalid", "invalid.img"))
+    }
+
+    @Test
     fun acceptsOnlySupportedRasterImageTypes() {
         assertTrue(SkinRules.isSupportedImageMimeType("image/jpeg"))
         assertTrue(SkinRules.isSupportedImageMimeType("image/png"))
