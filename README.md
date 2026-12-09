@@ -30,7 +30,7 @@ Provider usage may incur charges. The API key is encrypted using Android Keystor
 4. Select **Connect GitHub**, open GitHub's verification page and approve the requested scopes.
 5. BSX stores the returned token encrypted using Android Keystore.
 
-The current connector supports account identity and repository listing. Model-driven repository file reading is implemented. Controlled write operations are the next stage. Never enter a GitHub password or OAuth client secret into BSX.
+The current connector supports account identity and repository listing. Model-driven repository file reading is implemented. File updates can be enabled through an explicit write grant in Connectors; deleting files, deploying and spending are not exposed as autonomous tools. Never enter a GitHub password or OAuth client secret into BSX.
 
 ## Build
 
