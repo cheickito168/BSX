@@ -3,6 +3,7 @@
 #include <jni.h>
 
 #include <string>
+#include <utility>
 
 namespace {
 bsx::CosmeticManager g_cosmeticManager;
