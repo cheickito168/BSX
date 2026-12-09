@@ -1,28 +1,44 @@
 package com.bsx.app
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.util.concurrent.Executors
 
 class AssistantActivity : Activity() {
     private val orange = Color.rgb(255, 112, 40)
     private val backgroundColor = Color.rgb(10, 14, 22)
     private val panelColor = Color.rgb(22, 29, 42)
+    private val executor = Executors.newSingleThreadExecutor()
+    private val chatHistory = mutableListOf<ModelChatMessage>()
+    private lateinit var vault: CredentialVault
     private lateinit var output: TextView
     private lateinit var prompt: EditText
-    private lateinit var modeLabel: TextView
+    private lateinit var status: TextView
+    private val settings by lazy { getSharedPreferences("bsx_settings", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        vault = CredentialVault(this)
         buildScreen()
+        refreshGitHubStatus()
+    }
+
+    override fun onDestroy() {
+        executor.shutdownNow()
+        super.onDestroy()
     }
 
     private fun buildScreen() {
@@ -35,15 +51,24 @@ class AssistantActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "BSX  /  AI STUDIO"
             setTextColor(Color.WHITE)
-            textSize = 23f
+            textSize = 24f
             typeface = Typeface.DEFAULT_BOLD
         })
         root.addView(TextView(this).apply {
-            text = "ASSISTANT LOCAL  •  VERSION MVP"
+            text = "ASSISTANT ANDROID  •  CONNECTEURS"
             setTextColor(Color.LTGRAY)
             textSize = 11f
-            setPadding(0, dp(4), 0, dp(14))
+            setPadding(0, dp(4), 0, dp(12))
         })
+
+        status = TextView(this).apply {
+            text = "Modèle IA non configuré • GitHub non connecté"
+            setTextColor(orange)
+            textSize = 12f
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            background = rounded(panelColor, 12)
+        }
+        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
         root.addView(TextView(this).apply {
             text = "MODULES"
@@ -51,46 +76,41 @@ class AssistantActivity : Activity() {
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
         })
-
         val modules = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        listOf(AssistantMode.CODE, AssistantMode.GAME_ANALYSIS, AssistantMode.ASSET_STUDIO).forEach { mode ->
+        listOf(
+            AssistantMode.CODE,
+            AssistantMode.GAME_ANALYSIS,
+            AssistantMode.ASSET_STUDIO,
+            AssistantMode.CONNECTORS
+        ).forEach { mode ->
             modules.addView(TextView(this).apply {
                 text = "${mode.title}  —  ${mode.description}"
                 setTextColor(Color.WHITE)
                 textSize = 13f
-                setPadding(dp(12), dp(12), dp(12), dp(12))
-                background = rounded(panelColor, 12)
-            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = rounded(panelColor, 10)
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
         }
         root.addView(modules)
 
-        modeLabel = TextView(this).apply {
-            text = "ASSISTANT PRÊT"
-            setTextColor(orange)
-            textSize = 11f
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, dp(14), 0, dp(7))
-        }
-        root.addView(modeLabel)
-
-        val conversation = ScrollView(this).apply {
-            background = rounded(panelColor, 14)
-            isFillViewport = true
-        }
         output = TextView(this).apply {
-            text = "BSX AI\nLe moteur actuel fonctionne hors ligne. Décris une tâche de développement, d'analyse ou de création 3D."
+            text = "BSX AI\nConfigure un fournisseur de modèle pour activer les réponses génératives. Connecte GitHub pour permettre à BSX de consulter tes dépôts."
             setTextColor(Color.WHITE)
             textSize = 14f
             setPadding(dp(14), dp(14), dp(14), dp(14))
         }
-        conversation.addView(output)
+        val conversation = ScrollView(this).apply {
+            background = rounded(panelColor, 14)
+            isFillViewport = true
+            addView(output)
+        }
         root.addView(conversation, LinearLayout.LayoutParams(-1, 0, 1f).apply {
-            topMargin = dp(4)
-            bottomMargin = dp(12)
+            topMargin = dp(10)
+            bottomMargin = dp(10)
         })
 
         prompt = EditText(this).apply {
-            hint = "Ex. : aide-moi à déboguer mon code Kotlin"
+            hint = "Écris une tâche pour BSX AI..."
             setHintTextColor(Color.LTGRAY)
             setTextColor(Color.WHITE)
             textSize = 14f
@@ -104,16 +124,18 @@ class AssistantActivity : Activity() {
             bottomMargin = dp(8)
         })
 
-        root.addView(Button(this).apply {
-            text = "ANALYSER LA DEMANDE"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            background = rounded(orange, 12)
-            setOnClickListener { submitPrompt() }
-        }, LinearLayout.LayoutParams(-1, dp(48)))
+        root.addView(makeButton("ENVOYER À BSX AI") { sendPrompt() },
+            LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(8) })
+
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(makeButton("CONFIGURER IA") { configureModel() },
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(5) })
+        actions.addView(makeButton("CONNECTEURS") { openConnectors() },
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5) })
+        root.addView(actions)
 
         root.addView(TextView(this).apply {
-            text = "Moteur de routage local • aucune donnée envoyée"
+            text = "Clés chiffrées avec Android Keystore • Connexions HTTPS"
             setTextColor(Color.GRAY)
             textSize = 10f
             gravity = Gravity.CENTER
@@ -122,12 +144,273 @@ class AssistantActivity : Activity() {
         setContentView(root)
     }
 
-    private fun submitPrompt() {
-        val request = prompt.text?.toString().orEmpty()
-        val result = BsxAssistantCore.respond(request)
-        modeLabel.text = if (result.blocked) "DEMANDE NON PRISE EN CHARGE" else result.mode.title.uppercase()
-        output.text = "TOI\n$request\n\nBSX AI\n${result.message}"
+    private fun sendPrompt() {
+        val request = prompt.text?.toString()?.trim().orEmpty()
+        if (request.isEmpty()) return
+        val apiKey = vault.readModelApiKey()
+        if (apiKey.isNullOrBlank()) {
+            appendMessage("BSX AI", "Configure d'abord ton fournisseur IA avec le bouton CONFIGURER IA.")
+            return
+        }
+
+        val baseUrl = settings.getString("model_base_url", "https://api.openai.com/v1").orEmpty()
+        val model = settings.getString("model_name", "gpt-4o-mini").orEmpty()
         prompt.text?.clear()
+        appendMessage("TOI", request)
+        appendMessage("BSX AI", "Traitement en cours…")
+        chatHistory.add(ModelChatMessage("user", request))
+        while (chatHistory.size > 20) chatHistory.removeAt(0)
+
+        executor.execute {
+            try {
+                val messages = listOf(
+                    ModelChatMessage(
+                        "system",
+                        "Tu es BSX AI, un assistant polyvalent intégré à Android. Aide l'utilisateur à programmer, analyser des projets, créer des ressources numériques et travailler avec ses services connectés. Sois précis. Demande confirmation avant les opérations sensibles sur des comptes externes."
+                    )
+                ) + chatHistory.toList()
+                val answer = OpenAiCompatibleClient(baseUrl, apiKey, model).complete(messages)
+                chatHistory.add(ModelChatMessage("assistant", answer))
+                runOnUiThread { replaceLastPendingAnswer(answer) }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    replaceLastPendingAnswer("Erreur IA : ${error.message ?: "connexion impossible"}")
+                }
+            }
+        }
+    }
+
+    private fun configureModel() {
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val baseUrl = field("URL API compatible OpenAI", settings.getString("model_base_url", "https://api.openai.com/v1").orEmpty())
+        val model = field("Nom du modèle", settings.getString("model_name", "gpt-4o-mini").orEmpty())
+        val apiKey = field("Clé API (laisser vide pour conserver l'actuelle)", "")
+        apiKey.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        layout.addView(baseUrl)
+        layout.addView(model)
+        layout.addView(apiKey)
+
+        AlertDialog.Builder(this)
+            .setTitle("Configurer le modèle IA")
+            .setMessage("BSX tourne sur Android et communique avec un fournisseur IA via HTTPS. Une clé API peut entraîner des frais selon le fournisseur.")
+            .setView(layout)
+            .setNegativeButton("Annuler", null)
+            .setPositiveButton("Enregistrer") { _, _ ->
+                val url = baseUrl.text.toString().trim()
+                val modelName = model.text.toString().trim()
+                val key = apiKey.text.toString().trim()
+                if (!url.startsWith("https://") || modelName.isBlank()) {
+                    appendMessage("BSX AI", "URL HTTPS et nom du modèle requis.")
+                    return@setPositiveButton
+                }
+                settings.edit().putString("model_base_url", url).putString("model_name", modelName).apply()
+                if (key.isNotBlank()) vault.saveModelApiKey(key)
+                updateStatus()
+                appendMessage("BSX AI", "Configuration du fournisseur enregistrée.")
+            }
+            .show()
+    }
+
+    private fun openConnectors() {
+        val connected = !vault.readGitHubToken().isNullOrBlank()
+        val items = arrayOf(
+            if (connected) "GitHub — connecté" else "GitHub — connecter",
+            "Afficher mes dépôts GitHub",
+            "Déconnecter GitHub",
+            "Google Drive — prochainement",
+            "Supabase — prochainement",
+            "Vercel — prochainement",
+            "Cloudflare — prochainement"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Connecteurs")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> if (connected) loadGitHubUser() else requestGitHubClientId()
+                    1 -> loadGitHubRepositories()
+                    2 -> {
+                        vault.clearGitHubToken()
+                        updateStatus()
+                        appendMessage("BSX AI", "Compte GitHub déconnecté de cet appareil.")
+                    }
+                    else -> appendMessage("Connecteurs", "Cette intégration n'est pas encore activée dans cette version.")
+                }
+            }
+            .setNegativeButton("Fermer", null)
+            .show()
+    }
+
+    private fun requestGitHubClientId() {
+        val input = field("GitHub OAuth App Client ID", settings.getString("github_client_id", "").orEmpty())
+        AlertDialog.Builder(this)
+            .setTitle("Configurer GitHub")
+            .setMessage("Crée une OAuth App GitHub, active Device Flow, puis saisis son Client ID. N'entre jamais de Client Secret dans l'application.")
+            .setView(input)
+            .setNegativeButton("Annuler", null)
+            .setPositiveButton("Continuer") { _, _ ->
+                val clientId = input.text.toString().trim()
+                if (clientId.isBlank()) {
+                    appendMessage("GitHub", "Client ID requis.")
+                } else {
+                    settings.edit().putString("github_client_id", clientId).apply()
+                    beginGitHubAuthorization(clientId)
+                }
+            }
+            .show()
+    }
+
+    private fun beginGitHubAuthorization(clientId: String) {
+        appendMessage("GitHub", "Demande d'autorisation en cours…")
+        executor.execute {
+            try {
+                val flow = GitHubDeviceFlow(clientId)
+                val device = flow.requestDeviceAuthorization()
+                runOnUiThread {
+                    AlertDialog.Builder(this)
+                        .setTitle("Autoriser BSX sur GitHub")
+                        .setMessage(
+                            "Code : ${device.userCode}\n\nOuvre GitHub, saisis ce code et autorise l'accès aux dépôts et au profil. BSX ne reçoit pas ton mot de passe."
+                        )
+                        .setNegativeButton("Annuler", null)
+                        .setPositiveButton("Ouvrir GitHub") { _, _ ->
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(device.verificationUri)))
+                            pollGitHubAuthorization(flow, device)
+                        }
+                        .show()
+                }
+            } catch (error: Exception) {
+                runOnUiThread { appendMessage("GitHub", "Erreur OAuth : ${error.message}") }
+            }
+        }
+    }
+
+    private fun pollGitHubAuthorization(flow: GitHubDeviceFlow, device: GitHubDeviceAuthorization) {
+        executor.execute {
+            val deadline = System.currentTimeMillis() + device.expiresInSeconds * 1000L
+            var interval = device.intervalSeconds
+            var finished = false
+            while (!finished && System.currentTimeMillis() < deadline && !Thread.currentThread().isInterrupted) {
+                try {
+                    Thread.sleep(interval * 1000L)
+                } catch (_: InterruptedException) {
+                    return@execute
+                }
+                when (val result = flow.pollForToken(device.deviceCode)) {
+                    is GitHubTokenPollResult.Authorized -> {
+                        vault.saveGitHubToken(result.accessToken)
+                        val login = try { GitHubApiClient(result.accessToken).currentUser().login } catch (_: Exception) { "GitHub" }
+                        runOnUiThread {
+                            updateStatus("GitHub connecté : @$login")
+                            appendMessage("GitHub", "Compte @$login connecté. Tu peux maintenant consulter tes dépôts.")
+                        }
+                        finished = true
+                    }
+                    GitHubTokenPollResult.Pending -> Unit
+                    is GitHubTokenPollResult.SlowDown -> interval += result.extraSeconds
+                    GitHubTokenPollResult.Expired -> {
+                        runOnUiThread { appendMessage("GitHub", "Le code d'autorisation a expiré. Réessaie.") }
+                        finished = true
+                    }
+                    GitHubTokenPollResult.Denied -> {
+                        runOnUiThread { appendMessage("GitHub", "Autorisation refusée.") }
+                        finished = true
+                    }
+                    is GitHubTokenPollResult.Failed -> {
+                        runOnUiThread { appendMessage("GitHub", "Erreur : ${result.message}") }
+                        finished = true
+                    }
+                }
+            }
+        }
+    }
+
+    private fun loadGitHubUser() {
+        val token = vault.readGitHubToken() ?: return requestGitHubClientId()
+        executor.execute {
+            try {
+                val user = GitHubApiClient(token).currentUser()
+                runOnUiThread { appendMessage("GitHub", "Connecté en tant que @${user.login}.") }
+            } catch (error: Exception) {
+                runOnUiThread { appendMessage("GitHub", "Erreur : ${error.message}") }
+            }
+        }
+    }
+
+    private fun loadGitHubRepositories() {
+        val token = vault.readGitHubToken()
+        if (token.isNullOrBlank()) {
+            appendMessage("GitHub", "Connecte d'abord ton compte GitHub.")
+            return
+        }
+        appendMessage("GitHub", "Lecture des dépôts…")
+        executor.execute {
+            try {
+                val repositories = GitHubApiClient(token).listRepositories()
+                val summary = repositories.take(30).joinToString("\n") {
+                    "${it.fullName}${if (it.private) "  • privé" else "  • public"}"
+                }.ifBlank { "Aucun dépôt trouvé." }
+                runOnUiThread { appendMessage("Dépôts GitHub", summary) }
+            } catch (error: Exception) {
+                runOnUiThread { appendMessage("GitHub", "Erreur : ${error.message}") }
+            }
+        }
+    }
+
+    private fun refreshGitHubStatus() {
+        val token = vault.readGitHubToken()
+        if (token.isNullOrBlank()) {
+            updateStatus()
+            return
+        }
+        executor.execute {
+            try {
+                val user = GitHubApiClient(token).currentUser()
+                runOnUiThread { updateStatus("GitHub connecté : @${user.login}") }
+            } catch (_: Exception) {
+                vault.clearGitHubToken()
+                runOnUiThread { updateStatus() }
+            }
+        }
+    }
+
+    private fun updateStatus(githubLabel: String? = null) {
+        val hasModel = !vault.readModelApiKey().isNullOrBlank()
+        val hasGithub = !vault.readGitHubToken().isNullOrBlank()
+        val github = githubLabel ?: if (hasGithub) "GitHub connecté" else "GitHub non connecté"
+        status.text = "${if (hasModel) "Modèle IA configuré" else "Modèle IA non configuré"}  •  $github"
+    }
+
+    private fun appendMessage(sender: String, message: String) {
+        output.text = "${output.text}\n\n$sender\n$message"
+    }
+
+    private fun replaceLastPendingAnswer(answer: String) {
+        val current = output.text.toString()
+        val marker = "BSX AI\nTraitement en cours…"
+        output.text = if (current.contains(marker)) {
+            current.substringBeforeLast(marker) + "BSX AI\n" + answer
+        } else {
+            "$current\n\nBSX AI\n$answer"
+        }
+    }
+
+    private fun field(hintText: String, value: String): EditText = EditText(this).apply {
+        hint = hintText
+        setText(value)
+        setTextColor(Color.BLACK)
+        textSize = 14f
+        setSingleLine(true)
+    }
+
+    private fun makeButton(label: String, action: () -> Unit) = Button(this).apply {
+        text = label
+        textSize = 11f
+        setTextColor(Color.WHITE)
+        background = rounded(orange, 12)
+        setOnClickListener { action() }
     }
 
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
