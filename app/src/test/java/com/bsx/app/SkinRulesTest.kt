@@ -9,6 +9,15 @@ import org.junit.Test
 class SkinRulesTest {
 
     @Test
+    fun identifiesBloodStrikeByVisibleAppLabel() {
+        assertTrue(GameAppMatcher.isBloodStrike("Blood Strike"))
+        assertTrue(GameAppMatcher.isBloodStrike("  BLOOD STRIKE  "))
+        assertFalse(GameAppMatcher.isBloodStrike("Blood Strike Tools"))
+        assertFalse(GameAppMatcher.isBloodStrike("Other Game"))
+        assertFalse(GameAppMatcher.isBloodStrike(null))
+    }
+
+    @Test
     fun normalizeNameTrimsAndCollapsesWhitespace() {
         assertEquals("Urban Phantom", SkinRules.normalizeName("  Urban   Phantom  "))
     }
