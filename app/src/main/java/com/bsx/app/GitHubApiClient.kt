@@ -6,7 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 data class GitHubUser(val login: String, val name: String?)
-data class GitHubRepository(val fullName: String, val private: Boolean, val defaultBranch: String)
+data class GitHubRepository(val fullName: String, val isPrivate: Boolean, val defaultBranch: String)
 
 class GitHubApiClient(private val accessToken: String) {
     init {
@@ -26,7 +26,7 @@ class GitHubApiClient(private val accessToken: String) {
                 add(
                     GitHubRepository(
                         fullName = item.getString("full_name"),
-                        private = item.optBoolean("private"),
+                        isPrivate = item.optBoolean("private"),
                         defaultBranch = item.optString("default_branch", "main")
                     )
                 )
