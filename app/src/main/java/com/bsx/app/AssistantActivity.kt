@@ -172,7 +172,8 @@ class AssistantActivity : Activity() {
                     )
                 ) + chatHistory.toList()
                 val githubConnected = !vault.readGitHubToken().isNullOrBlank()
-                val tools = if (githubConnected) githubToolDefinitions() else null
+                val writeGrant = settings.getBoolean("github_write_enabled", false)
+                val tools = if (githubConnected) githubToolDefinitions(writeGrant) else null
                 val answer = OpenAiCompatibleClient(baseUrl, apiKey, model).complete(messages, tools) { name, arguments ->
                     dispatchGitHubTool(name, arguments)
                 }
@@ -187,7 +188,7 @@ class AssistantActivity : Activity() {
     }
 
 
-    private fun githubToolDefinitions(): JSONArray {
+    private fun githubToolDefinitions(includeWriteTools: Boolean): JSONArray {
         val tools = JSONArray()
         tools.put(
             JSONObject()
@@ -220,13 +221,35 @@ class AssistantActivity : Activity() {
                 .put("type", "function")
                 .put("function", JSONObject()
                     .put("name", "github_read_file")
-                    .put("description", "Read a text file from a repository the connected GitHub account can access.")
+                    .put("description", "Read a text file and its current blob SHA from a repository the connected GitHub account can access.")
                     .put("parameters", JSONObject()
                         .put("type", "object")
                         .put("properties", fileProperties)
                         .put("required", JSONArray().put("owner").put("repository").put("path"))
                         .put("additionalProperties", false)))
         )
+        if (includeWriteTools) {
+            val writeProperties = JSONObject()
+                .put("owner", JSONObject().put("type", "string"))
+                .put("repository", JSONObject().put("type", "string"))
+                .put("path", JSONObject().put("type", "string"))
+                .put("content", JSONObject().put("type", "string"))
+                .put("message", JSONObject().put("type", "string"))
+                .put("sha", JSONObject().put("type", "string"))
+                .put("branch", JSONObject().put("type", "string"))
+            tools.put(
+                JSONObject()
+                    .put("type", "function")
+                    .put("function", JSONObject()
+                        .put("name", "github_update_file")
+                        .put("description", "Update an existing text file in a repository after reading its latest SHA. This creates a Git commit.")
+                        .put("parameters", JSONObject()
+                            .put("type", "object")
+                            .put("properties", writeProperties)
+                            .put("required", JSONArray().put("owner").put("repository").put("path").put("content").put("message").put("sha"))
+                            .put("additionalProperties", false)))
+            )
+        }
         return tools
     }
 
@@ -255,10 +278,29 @@ class AssistantActivity : Activity() {
                 val owner = arguments.getString("owner")
                 val repository = arguments.getString("repository")
                 val path = arguments.getString("path")
+                val file = github.readRepositoryFileWithSha(owner, repository, path)
                 JSONObject()
                     .put("path", path)
-                    .put("content", github.readRepositoryFile(owner, repository, path))
+                    .put("sha", file.sha)
+                    .put("content", file.content)
                     .toString()
+            }
+            "github_update_file" -> {
+                if (!settings.getBoolean("github_write_enabled", false) ||
+                    AccessPolicy.requiresConfirmation(ConnectorAction.WRITE, writeGrantEnabled = true)
+                ) {
+                    throw SecurityException("L'autorisation d'écriture GitHub n'est pas active.")
+                }
+                val commitSha = github.updateRepositoryFile(
+                    owner = arguments.getString("owner"),
+                    repository = arguments.getString("repository"),
+                    path = arguments.getString("path"),
+                    content = arguments.getString("content"),
+                    message = arguments.getString("message"),
+                    sha = arguments.getString("sha"),
+                    branch = arguments.optString("branch").takeIf { it.isNotBlank() }
+                )
+                JSONObject().put("commit_sha", commitSha).toString()
             }
             else -> throw IllegalArgumentException("Outil GitHub non reconnu : $name")
         }
@@ -300,10 +342,12 @@ class AssistantActivity : Activity() {
 
     private fun openConnectors() {
         val connected = !vault.readGitHubToken().isNullOrBlank()
+        val writeEnabled = settings.getBoolean("github_write_enabled", false)
         val items = arrayOf(
             if (connected) "GitHub — connecté" else "GitHub — connecter",
             "Afficher mes dépôts GitHub",
             "Déconnecter GitHub",
+            if (writeEnabled) "Désactiver les modifications GitHub" else "Autoriser les modifications GitHub",
             "Google Drive — prochainement",
             "Supabase — prochainement",
             "Vercel — prochainement",
@@ -317,13 +361,32 @@ class AssistantActivity : Activity() {
                     1 -> loadGitHubRepositories()
                     2 -> {
                         vault.clearGitHubToken()
+                        settings.edit().putBoolean("github_write_enabled", false).apply()
                         updateStatus()
                         appendMessage("BSX AI", "Compte GitHub déconnecté de cet appareil.")
                     }
+                    3 -> toggleGitHubWriteGrant(writeEnabled)
                     else -> appendMessage("Connecteurs", "Cette intégration n'est pas encore activée dans cette version.")
                 }
             }
             .setNegativeButton("Fermer", null)
+            .show()
+    }
+
+    private fun toggleGitHubWriteGrant(currentlyEnabled: Boolean) {
+        if (currentlyEnabled) {
+            settings.edit().putBoolean("github_write_enabled", false).apply()
+            appendMessage("GitHub", "L'autorisation de modification des fichiers a été désactivée.")
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Autoriser les écritures GitHub ?")
+            .setMessage("BSX AI pourra modifier des fichiers dans les dépôts accessibles et créer des commits sans demander une confirmation à chaque fichier. Les suppressions, déploiements et dépenses resteront exclus et nécessiteront toujours une confirmation séparée.")
+            .setNegativeButton("Annuler", null)
+            .setPositiveButton("Autoriser") { _, _ ->
+                settings.edit().putBoolean("github_write_enabled", true).apply()
+                appendMessage("GitHub", "Autorisation de modification activée. Tu peux la retirer à tout moment dans Connecteurs.")
+            }
             .show()
     }
 
